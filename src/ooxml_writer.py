@@ -347,3 +347,50 @@ class OoxmlWriter:
     def close(self):
         """Release resources."""
         self._data = None
+
+
+def fix_openpyxl_styles(output_path: str, template_path: str):
+    """Fix cellXfs entries corrupted by openpyxl load-save cycle.
+
+    openpyxl strips applyBorder, applyFont, applyNumberFormat, applyAlignment,
+    applyFill, applyProtection attributes from cellXfs entries and may alter
+    numFmtId values. This copies the complete <xf> elements from the template
+    for matching indices, preserving all formatting metadata. Extra entries
+    added by openpyxl for data cells are left unchanged.
+    """
+    from io import BytesIO
+    import zipfile
+
+    with zipfile.ZipFile(template_path, "r") as z:
+        tmpl_styles = z.read("xl/styles.xml")
+    with zipfile.ZipFile(output_path, "r") as z:
+        gen_files = {name: z.read(name) for name in z.namelist()}
+
+    tmpl_root = ET.fromstring(tmpl_styles)
+    gen_root = ET.fromstring(gen_files["xl/styles.xml"])
+
+    tmpl_cellxfs = tmpl_root.find(_s("cellXfs"))
+    gen_cellxfs = gen_root.find(_s("cellXfs"))
+
+    if tmpl_cellxfs is not None and gen_cellxfs is not None:
+        tmpl_xf_list = list(tmpl_cellxfs)
+        gen_xf_list = list(gen_cellxfs)
+
+        # Replace template-origin entries with the full original <xf> element.
+        # Use parse-serialize round-trip for deep copy (ET.insert moves, not copies).
+        for i in range(len(tmpl_xf_list)):
+            if i < len(gen_xf_list):
+                gen_cellxfs.remove(gen_xf_list[i])
+                xf_copy = ET.fromstring(ET.tostring(tmpl_xf_list[i]))
+                gen_cellxfs.insert(i, xf_copy)
+
+    gen_files["xl/styles.xml"] = ET.tostring(gen_root, encoding="UTF-8",
+                                             xml_declaration=True)
+
+    buf = BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in gen_files.items():
+            z.writestr(name, data)
+
+    with open(output_path, "wb") as f:
+        f.write(buf.getvalue())

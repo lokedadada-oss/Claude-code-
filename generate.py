@@ -13,7 +13,7 @@ from datetime import datetime
 import openpyxl
 import pandas as pd
 
-from src.ooxml_writer import OoxmlWriter
+from src.ooxml_writer import OoxmlWriter, fix_openpyxl_styles
 from src.template_filler import _COMMON_CELLS, _CAP_CELLS
 
 # Types that can use direct OOXML writing (simple: just write text/numbers)
@@ -25,17 +25,19 @@ _SIMPLE_OOXML_TYPES = {
     "喷锚支护（结构防水）检验批质量验收记录",
     "小导管安装质量验收记录",
     "超前大管棚安装质量验收记录",
+    "工程报验申请表",
+    "喷射混凝土施工记录",
 }
 
 from src.config import Config
 from src.data_reader import read_raw_data, filter_applicable_types
 from src.segment import calc_segments, get_step_display
-from src.template_filler import fill_template, compute_basic_cell_values, _make_mileage_str, round_value
+from src.template_filler import fill_template, compute_basic_cell_values, compute_application_cell_values, compute_shotcrete_cell_values, _make_mileage_str, round_value
 from src.post_process import run_post_process
 
 
 def _save_output(wb, channel, step, type_name):
-    """Save an openpyxl workbook to the correct output path."""
+    """Save an openpyxl workbook to the correct output path. Returns the save path."""
     import os as _os
     output_path = _os.path.join(
         "检验批", channel, step, f"{type_name}.xlsx"
@@ -49,11 +51,13 @@ def _save_output(wb, channel, step, type_name):
         counter += 1
     wb.save(save_path)
     print(f"    保存: {_os.path.basename(_os.path.dirname(_os.path.dirname(save_path)))}/{_os.path.basename(_os.path.dirname(save_path))}/{_os.path.basename(save_path)}")
+    return save_path
 
 
 def _fill_with_ooxml(template_path, type_name, row_data, segments,
-                     round_mode, config, channel, step, dk_type):
-    """Fill simple types using OoxmlWriter (preserves ALL formatting).
+                     round_mode, config, channel, step, dk_type,
+                     all_row_data=None):
+    """Fill using OoxmlWriter (preserves ALL formatting).
     Returns True on success, False on failure."""
     try:
         writer = OoxmlWriter(template_path)
@@ -68,14 +72,24 @@ def _fill_with_ooxml(template_path, type_name, row_data, segments,
 
         # Fill each segment
         for seg_idx, seg in enumerate(segments):
-            capacity = round_value(seg.capacity, round_mode)
-            mileage_display = _make_mileage_str(
-                channel, step, seg.seg_start, seg.seg_end, dk_type
-            )
-
-            cell_values = compute_basic_cell_values(
-                type_name, row_data, mileage_display, capacity, template_path
-            )
+            # Dispatch to the right compute function based on type
+            if type_name == "工程报验申请表":
+                cell_values = compute_application_cell_values(
+                    type_name, row_data, seg, seg_idx + 1,
+                    all_row_data, channel, step, dk_type
+                )
+            elif type_name == "喷射混凝土施工记录":
+                cell_values = compute_shotcrete_cell_values(
+                    type_name, row_data, seg, channel, step, dk_type
+                )
+            else:
+                capacity = round_value(seg.capacity, round_mode)
+                mileage_display = _make_mileage_str(
+                    channel, step, seg.seg_start, seg.seg_end, dk_type
+                )
+                cell_values = compute_basic_cell_values(
+                    type_name, row_data, mileage_display, capacity, template_path
+                )
 
             if cell_values:
                 writer.write_cells(seg_idx, cell_values)
@@ -217,7 +231,8 @@ def main(config_path="config.yaml"):
                     # ---- OoxmlWriter path (preserves all formatting) ----
                     if _fill_with_ooxml(
                         template_path, type_name, row_data, segments,
-                        round_mode, config, channel, step, row_data["dk_type"]
+                        round_mode, config, channel, step, row_data["dk_type"],
+                        all_row_data=all_row_data
                     ):
                         stats["generated"] += 1
                     else:
@@ -238,8 +253,9 @@ def main(config_path="config.yaml"):
                         images_dir=config.images_dir,
                     )
 
-                    _save_output(template_wb, channel, step, type_name)
+                    save_path = _save_output(template_wb, channel, step, type_name)
                     template_wb.close()
+                    fix_openpyxl_styles(save_path, template_path)
                     stats["generated"] += 1
 
             except Exception as e:

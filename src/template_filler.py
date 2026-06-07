@@ -225,6 +225,81 @@ def _read_template_unit(template_path: str, cell_ref: str) -> str:
         return ""
 
 
+# =============================================================================
+# OoxmlWriter-path compute functions — no openpyxl, no border corruption
+# =============================================================================
+
+def compute_application_cell_values(type_name: str, row_data: dict, seg,
+                                     seg_idx: int, all_row_data: list,
+                                     channel: str, step: str, dk_type: str) -> dict:
+    """工程报验申请表 — computes {cell_ref: value} for OoxmlWriter."""
+    project = row_data.get("project_name", "")
+    station = row_data.get("station", "")
+
+    result = {}
+    result["H6"] = f"{project}{station}"
+
+    mile_str = _make_mileage_str(channel, step, seg.seg_start, seg.seg_end, dk_type,
+                                  with_newline=False, with_unit=True)
+    result["H7"] = mile_str
+    result["G10"] = mile_str
+
+    # Build applicable-type table dict
+    table_dict = {}
+    if all_row_data:
+        for r in all_row_data:
+            tn = r.get("type_name", "")
+            if tn and tn != "工程报验申请表":
+                table_dict[tn] = True
+
+    if seg_idx == 1:
+        text = ""
+        seq = 1
+        for t in _STANDARD_TABLES:
+            if t in table_dict:
+                text += f"{seq}. {t}\n"
+                seq += 1
+    else:
+        text = ""
+        seq = 1
+        for i, t in enumerate(_STANDARD_TABLES):
+            if i in (9, 10):
+                continue
+            if t in table_dict:
+                text += f"{seq}. {t}\n"
+                seq += 1
+
+    result["B13"] = text
+    return result
+
+
+def compute_shotcrete_cell_values(type_name: str, row_data: dict, seg,
+                                   channel: str, step: str, dk_type: str) -> dict:
+    """喷射混凝土施工记录 — computes {cell_ref: value} for OoxmlWriter."""
+    project = row_data.get("project_name", "")
+    station = row_data.get("station", "")
+
+    result = {}
+    result["C4"] = f"{project}{station}"
+    result["B16"] = round_value(seg.capacity, "round_2")
+
+    mile_str = _make_mileage_str(channel, step, seg.seg_start, seg.seg_end, dk_type,
+                                  with_newline=False, with_unit=True)
+    result["B8"] = mile_str
+
+    if isinstance(seg.date, datetime):
+        result["B7"] = seg.date
+        result["I7"] = seg.date
+    else:
+        result["B7"] = seg.date
+        result["I7"] = seg.date
+
+    result["B13"] = random.randint(120, 181)
+    result["B15"] = round(random.randint(5, 9) * 0.1, 1)
+
+    return result
+
+
 def _fill_basic(ws, type_name: str, row_data: dict, mileage_display: str,
                 capacity: float, seg: Segment, channel: str, step: str,
                 dk_type: str, use_dk: bool):

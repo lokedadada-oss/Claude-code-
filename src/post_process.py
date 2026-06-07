@@ -5,7 +5,7 @@ from datetime import datetime
 
 import openpyxl
 from src.config import Config
-from src.ooxml_writer import OoxmlWriter
+from src.ooxml_writer import OoxmlWriter, fix_openpyxl_styles
 
 
 # 各检验批类型的处理配置: {文件名: (区段单元格, 负责人单元格, 分包单位单元格)}
@@ -66,10 +66,12 @@ def run_post_process(config: Config):
             # 第二步：处理所有检验批文件
             for file_name, (section_cell, person_cell, company_cell) in _PROCESS_CONFIG.items():
                 use_ooxml = file_name in _OOXML_POST_TYPES
+                template_path = config.get_template_path(file_name) if not use_ooxml else ""
                 _process_files_in_folder(step_path, file_name, date_dict,
                                          section_cell, person_cell, company_cell,
                                          old_company, new_company, new_person,
-                                         use_ooxml=use_ooxml)
+                                         use_ooxml=use_ooxml,
+                                         template_path=template_path)
 
     print("后处理完成。")
 
@@ -102,7 +104,8 @@ def _process_files_in_folder(step_path: str, file_name: str, date_dict: dict,
                               section_cell: str, person_cell: str,
                               company_cell: str, old_company: str,
                               new_company: str, new_person: str,
-                              use_ooxml: bool = False):
+                              use_ooxml: bool = False,
+                              template_path: str = ""):
     """处理指定类型的文件。use_ooxml=True 时用 OoxmlWriter 直接写 XML 以保留边框。"""
     pattern = re.compile(re.escape(file_name), re.IGNORECASE)
 
@@ -119,7 +122,8 @@ def _process_files_in_folder(step_path: str, file_name: str, date_dict: dict,
             else:
                 _process_file_openpyxl(file_path, date_dict, section_cell,
                                        person_cell, company_cell,
-                                       old_company, new_company, new_person)
+                                       old_company, new_company, new_person,
+                                       template_path=template_path)
         except Exception as e:
             print(f"  警告：处理 {file_path} 失败: {e}")
 
@@ -158,7 +162,8 @@ def _process_file_ooxml(file_path: str, date_dict: dict,
 def _process_file_openpyxl(file_path: str, date_dict: dict,
                             section_cell: str, person_cell: str,
                             company_cell: str, old_company: str,
-                            new_company: str, new_person: str):
+                            new_company: str, new_person: str,
+                            template_path: str = ""):
     """用 openpyxl 修改单元格（仅用于复杂类型，这些类型本来就用 openpyxl 生成）。"""
     wb = openpyxl.load_workbook(file_path)
     modified = False
@@ -179,6 +184,9 @@ def _process_file_openpyxl(file_path: str, date_dict: dict,
     if modified:
         wb.save(file_path)
     wb.close()
+
+    if modified and template_path and os.path.exists(template_path):
+        fix_openpyxl_styles(file_path, template_path)
 
 
 def _safe_write(ws, coord, value):
