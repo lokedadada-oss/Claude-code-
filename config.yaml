@@ -31,6 +31,9 @@ raw_columns:
   R: 小导管
   S: 超前大管棚
   T: 开挖断面点数
+  U: 加固段_小导管
+  V: 加固段_管棚
+  W: 分包单位
 
 # --- 12种检验批类型配置 ---
 # template_file: 对应的模板文件名（不含 .xlsx）
@@ -81,6 +84,31 @@ inspection_types:
   超前大管棚安装质量验收记录:
     capacity_col: S
     round_mode: int
+  截水帷幕（高压喷射注浆）检验批质量验收记录:
+    capacity_col: T
+    round_mode: int
+  喷射混凝土检查质量验收记录:
+    capacity_col: L
+    round_mode: round_2
+
+# --- 分段规则（覆盖原始表I列的每循环长度）---
+# mode: fixed_20m — 固定20m/段
+# mode: reinforce_segment — 使用加固段列的长度
+segment_rules:
+  工程报验申请表:
+    mode: fixed_20m
+  格栅钢架制安、钢筋网检查质量验收记录:
+    mode: fixed_20m
+  喷射混凝土检查质量验收记录:
+    mode: fixed_20m
+  锚杆检验批质量验收记录:
+    mode: fixed_20m
+  小导管安装质量验收记录:
+    mode: reinforce_segment
+    length_col: U
+  超前大管棚安装质量验收记录:
+    mode: reinforce_segment
+    length_col: V
 
 # --- 后处理：替换负责人 ---
 post_process:

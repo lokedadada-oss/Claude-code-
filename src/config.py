@@ -29,6 +29,9 @@ class Config:
         # 检验批类型配置
         self.inspection_types = data["inspection_types"]
 
+        # 分段规则配置
+        self.segment_rules = data.get("segment_rules", {})
+
         # 后处理配置
         pp = data.get("post_process", {})
         self.post_process_enabled = pp.get("enabled", True)

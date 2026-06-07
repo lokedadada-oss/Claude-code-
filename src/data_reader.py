@@ -58,6 +58,9 @@ def read_raw_data(config) -> List[RawRow]:
             "R": _safe_float(row.iloc[17]),
             "S": _safe_float(row.iloc[18]),
             "T": _safe_float(row.iloc[19]),
+            "U": _safe_float(row.iloc[20]),
+            "V": _safe_float(row.iloc[21]),
+            "W": _safe_str(row.iloc[22]),
         }
 
         mileage_raw = raw_vals["E"]

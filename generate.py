@@ -27,6 +27,8 @@ _SIMPLE_OOXML_TYPES = {
     "超前大管棚安装质量验收记录",
     "工程报验申请表",
     "喷射混凝土施工记录",
+    "截水帷幕（高压喷射注浆）检验批质量验收记录",
+    "喷射混凝土检查质量验收记录",
 }
 
 from src.config import Config
@@ -181,17 +183,46 @@ def main(config_path="config.yaml"):
             for target_col, src_col in extra_cols.items():
                 extra_values[target_col] = raw_row.raw_values.get(src_col, 0)
 
-            # 三档分段计算
+            # 三档分段计算 — 检查是否有分段规则覆盖
+            seg_rules = config.segment_rules.get(type_name, {})
+            seg_mode = seg_rules.get("mode", "")
+            if seg_mode == "fixed_20m":
+                seg_first_len = 20.0
+                seg_second_len = 20.0
+            elif seg_mode == "reinforce_segment":
+                length_col = seg_rules.get("length_col", "")
+                reinforce_len = raw_row.raw_values.get(length_col, raw_row.cycle_length)
+                seg_first_len = reinforce_len if reinforce_len != 0 else raw_row.cycle_length
+                seg_second_len = seg_first_len
+            else:
+                seg_first_len = raw_row.cycle_length
+                seg_second_len = raw_row.cycle_length
+
             segments = calc_segments(
                 start=raw_row.start_mile,
                 end=raw_row.end_mile,
-                first_len=raw_row.cycle_length,
-                second_len=raw_row.cycle_length,
+                first_len=seg_first_len,
+                second_len=seg_second_len,
                 first_cap=first_cap,
                 second_cap=second_cap,
                 start_date=raw_row.start_date,
                 end_date=raw_row.end_date,
             )
+
+            # 锚杆检验批容量换算：100根一组，每组3根，不足100按1组
+            if type_name == "锚杆检验批质量验收记录":
+                orig_cycle = abs(raw_row.cycle_length) if raw_row.cycle_length != 0 else 0.5
+                anchors_per_cycle = first_cap
+                for seg in segments:
+                    seg_len = abs(seg.seg_end - seg.seg_start)
+                    if anchors_per_cycle > 0 and orig_cycle > 0:
+                        total_anchors = anchors_per_cycle * (seg_len / orig_cycle)
+                        groups = int((total_anchors + 99) / 100)  # ceil division
+                        if groups < 1:
+                            groups = 1
+                        seg.capacity = groups * 3
+                    else:
+                        seg.capacity = 0
 
             if not segments:
                 print(f"  [{type_name}] 无分段，跳过")
@@ -218,7 +249,7 @@ def main(config_path="config.yaml"):
                     "end_mile": raw_row.end_mile,
                     "project_name": raw_row.project_name,
                     "station": raw_row.station,
-                    "subcontractor": raw_row.raw_values.get("S", ""),
+                    "subcontractor": raw_row.raw_values.get("W", ""),
                     "rock": raw_row.raw_values.get("Q", ""),
                     "lock_length": raw_row.raw_values.get("P", 0),
                     "anchor_length": raw_row.raw_values.get("N", 0),

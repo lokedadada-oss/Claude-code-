@@ -173,6 +173,14 @@ _COMMON_CELLS = {
         "O6": "{工程名称}", "O7": "{工程名称}{站点}", "AQ8": "{分包单位}",
         "O11": "{里程}",
     },
+    "截水帷幕（高压喷射注浆）检验批质量验收记录": {
+        "E5": "{工程名称}", "E6": "{工程名称}{站点}", "K7": "{分包单位}",
+        "E10": "{里程}",
+    },
+    "喷射混凝土检查质量验收记录": {
+        "G7": "{工程名称}", "G8": "{工程名称}{站点}", "S9": "{分包单位}",
+        "G12": "{里程}",
+    },
 }
 
 _CAP_CELLS = {
@@ -183,6 +191,7 @@ _CAP_CELLS = {
     "喷锚支护（结构防水）检验批质量验收记录": "AR11",
     "小导管安装质量验收记录": "AQ11",
     "超前大管棚安装质量验收记录": "AQ11",
+    "截水帷幕（高压喷射注浆）检验批质量验收记录": "K10",
 }
 
 
@@ -263,7 +272,7 @@ def compute_application_cell_values(type_name: str, row_data: dict, seg,
         text = ""
         seq = 1
         for i, t in enumerate(_STANDARD_TABLES):
-            if i in (9, 10):
+            if i in (10, 11):
                 continue
             if t in table_dict:
                 text += f"{seq}. {t}\n"
@@ -328,7 +337,8 @@ _STANDARD_TABLES = [
     "开挖断面及地质检查记录", "洞身开挖检查质量验收记录",
     "钢筋原材料检验批质量验收记录", "格栅钢架制安、钢筋网检查质量验收记录",
     "锁脚锚管施工记录", "土层锚杆钻孔施工记录", "锚杆检验批质量验收记录",
-    "喷射混凝土施工记录", "喷锚支护（结构防水）检验批质量验收记录",
+    "喷射混凝土施工记录", "喷射混凝土检查质量验收记录",
+    "喷锚支护（结构防水）检验批质量验收记录",
     "小导管安装质量验收记录", "超前大管棚安装质量验收记录",
 ]
 
@@ -359,7 +369,7 @@ def _fill_application(ws, sheet_index: int, row_data: dict,
         text = ""
         seq = 1
         for i, t in enumerate(_STANDARD_TABLES):
-            if i in (9, 10):
+            if i in (10, 11):
                 continue
             if t in table_dict:
                 text += f"{seq}. {t}\n"
@@ -442,27 +452,37 @@ def _fill_excavation(ws, wb, row_data: dict, seg: Segment,
 
     # 岩层性质
     if rock_type:
-        _replace_text_in_sheet(ws, "<9-3>微风化泥质粉砂岩", rock_type)
+        # 清理原始表岩层值（去掉换行、多余空格）
+        rock_type_clean = rock_type.replace("\n", "").replace("\r", "").strip()
+        _replace_text_in_sheet(ws, "<9-3>微风化泥质粉砂岩", rock_type_clean)
         if geological_sheet is not None:
             import pandas as pd
             geo_df = geological_sheet
+            matched_row = None
             for idx, row in geo_df.iterrows():
-                if str(row.iloc[0]).strip() == str(rock_type).strip():
-                    try:
-                        if pd.notna(row.iloc[1]):
-                            _safe_cell(ws, "D15", value=str(row.iloc[1]))
-                    except Exception:
-                        pass
-                    rock_disp = rock_type
-                    if ">" in rock_disp:
-                        rock_disp = rock_disp[rock_disp.index(">") + 1:]
-                    _safe_cell(ws, "D18", value=rock_disp)
-                    try:
-                        if pd.notna(row.iloc[2]):
-                            _safe_cell(ws, "D19", value=str(row.iloc[2]))
-                    except Exception:
-                        pass
+                ref_val = str(row.iloc[0]).strip()
+                # 精确匹配或包含匹配（原始表值可能是参考表值的子串）
+                if ref_val == rock_type_clean or rock_type_clean in ref_val or ref_val in rock_type_clean:
+                    matched_row = row
                     break
+            if matched_row is not None:
+                try:
+                    if pd.notna(matched_row.iloc[1]):
+                        _safe_cell(ws, "D15", value=str(matched_row.iloc[1]))
+                except Exception:
+                    pass
+                # D16: 参考表A列的岩层全名
+                _safe_cell(ws, "D16", value=str(matched_row.iloc[0]).strip())
+                # D18: 取 ">" 后面的部分
+                rock_disp = rock_type_clean
+                if ">" in rock_disp:
+                    rock_disp = rock_disp[rock_disp.index(">") + 1:]
+                _safe_cell(ws, "D18", value=rock_disp)
+                try:
+                    if pd.notna(matched_row.iloc[2]):
+                        _safe_cell(ws, "D19", value=str(matched_row.iloc[2]))
+                except Exception:
+                    pass
 
 
 # =============================================================================
