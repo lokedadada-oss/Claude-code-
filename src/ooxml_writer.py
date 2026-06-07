@@ -65,10 +65,32 @@ def _get_or_create_row(sheet_data: ET.Element, row_num: int) -> ET.Element:
     return row
 
 
-def _remove_children(cell: ET.Element):
-    """Remove all child elements from a cell (clears v, is, etc.)."""
-    for child in list(cell):
-        cell.remove(child)
+def _col_index(col_letter: str) -> int:
+    """Convert a column letter to a 0-based index (A=0, B=1, ..., Z=25, AA=26, ...)."""
+    n = 0
+    for ch in col_letter.upper():
+        n = n * 26 + (ord(ch) - ord('A') + 1)
+    return n - 1
+
+
+def _insert_cell_sorted(row_el: ET.Element, new_cell: ET.Element):
+    """Insert a cell into a row maintaining ascending column order."""
+    new_ref = new_cell.get("r", "")
+    new_col = _col_index(re.match(r"^[A-Z]+", new_ref).group())
+    new_row = int(re.search(r"\d+", new_ref).group())
+
+    insert_at = len(list(row_el))
+    for idx, existing in enumerate(row_el):
+        existing_ref = existing.get("r", "")
+        if not existing_ref:
+            continue
+        existing_col = _col_index(re.match(r"^[A-Z]+", existing_ref).group())
+        existing_row = int(re.search(r"\d+", existing_ref).group())
+        if existing_row > new_row or (existing_row == new_row and existing_col > new_col):
+            insert_at = idx
+            break
+
+    row_el.insert(insert_at, new_cell)
 
 
 def _get_existing_style(root: ET.Element, ref: str) -> Optional[str]:
@@ -105,13 +127,12 @@ def write_cell_xml(root: ET.Element, ref: str, value, style: str = None):
     if existing is not None:
         row.remove(existing)
 
-    cell = ET.SubElement(row, _s("c"))
+    cell = ET.Element(_s("c"))
     cell.set("r", ref)
     if style:
         cell.set("s", style)
 
     if isinstance(value, datetime):
-        # Write as numeric serial date
         cell.append(_make_v(excel_serial_date(value)))
     elif isinstance(value, (int, float)):
         cell.append(_make_v(value))
@@ -121,7 +142,8 @@ def write_cell_xml(root: ET.Element, ref: str, value, style: str = None):
         t_el = ET.SubElement(is_el, _s("t"))
         t_el.text = value
         t_el.set("xml:space", "preserve")
-    # None: don't write anything
+
+    _insert_cell_sorted(row, cell)
 
 
 def _make_v(value) -> ET.Element:
