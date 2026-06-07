@@ -1,0 +1,93 @@
+# =============================================================================
+# 检验批自动化生成 — 配置文件
+# =============================================================================
+
+# --- 路径配置 ---
+paths:
+  raw_data: "信息/原始表.xlsx"
+  templates_dir: "模板"
+  geological_ref: "信息/开挖断面岩层性质说明.xlsx"
+  images_dir: "信息/开挖断面示意图"
+  output_dir: "检验批"
+
+# --- 原始表列映射（Excel 列字母 → 数据字段名）---
+raw_columns:
+  B: 工程名称
+  C: 站点
+  D: 通道名
+  E: 里程
+  F: 台阶
+  G: 开始日期
+  H: 结束日期
+  I: 每循环长度
+  J: 土石方
+  K: 钢筋
+  L: 混凝土
+  M: 锚杆数量
+  N: 锚杆长度
+  O: 锁脚数量
+  P: 锁脚长度
+  Q: 岩层
+  R: 小导管
+  S: 超前大管棚
+  T: 开挖断面点数
+
+# --- 12种检验批类型配置 ---
+# template_file: 对应的模板文件名（不含 .xlsx）
+# capacity_col: 检验批容量的来源列（raw_columns中的键），null表示固定值0
+# extra_cols: 额外字段 {模板列: 来源列键}
+# round_mode: "round_n" 四舍五入到N位, "int" 取整, "none" 不处理
+inspection_types:
+  洞身开挖检查质量验收记录:
+    capacity_col: J
+    round_mode: round_2
+  钢筋原材料检验批质量验收记录:
+    capacity_col: K
+    round_mode: round_3
+  格栅钢架制安、钢筋网检查质量验收记录:
+    capacity_col: K
+    round_mode: round_3
+  工程报验申请表:
+    capacity_col: null
+    round_mode: none
+  开挖断面及地质检查记录:
+    capacity_col: T
+    extra_cols:
+      N: Q
+    round_mode: none
+  锚杆检验批质量验收记录:
+    capacity_col: M
+    round_mode: int
+  喷锚支护（结构防水）检验批质量验收记录:
+    capacity_col: L
+    round_mode: round_2
+  喷射混凝土施工记录:
+    capacity_col: L
+    round_mode: round_2
+  锁脚锚管施工记录:
+    capacity_col: O
+    extra_cols:
+      O: P
+    round_mode: none
+  土层锚杆钻孔施工记录:
+    capacity_col: M
+    extra_cols:
+      M: N
+      N: Q
+    round_mode: int
+  小导管安装质量验收记录:
+    capacity_col: R
+    round_mode: int
+  超前大管棚安装质量验收记录:
+    capacity_col: S
+    round_mode: int
+
+# --- 后处理：替换负责人 ---
+post_process:
+  enabled: true
+  date_threshold: "2021-12-23"    # 日期 >= 此日期的区段换负责人
+  new_person: "程涛"
+  old_subcontractor: "/"
+  new_subcontractor: "/"
+  # 检查的基准文件（用来建立日期字典）
+  reference_file: "喷射混凝土施工记录"

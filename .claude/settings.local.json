@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Path \"d:\\\\检验批 for claude code\\\\claude 项目\" -Recurse -Depth 3)",
+      "Bash(Select-Object FullName)",
+      "Bash(python *代码写出来之后测试一下，用xlsx转md，配合json，验证内容，排版正确)",
+      "Bash(python *)",
+      "Bash(pip install *)",
+      "PowerShell(Remove-Item *)",
+      "PowerShell(Get-Process *)",
+      "Bash(python _verify_fixes.py)",
+      "Bash(Get-Content _verify_output.txt)",
+      "Bash(Get-ChildItem -Path \"D:\\\\检验批 for claude code\" -Name -File)",
+      "Bash(Select-Object -First 40)",
+      "PowerShell(Test-Path *)",
+      "PowerShell(git config *)",
+      "PowerShell(ssh-keygen *)",
+      "PowerShell(New-Item *)",
+      "PowerShell(Get-Content *)",
+      "PowerShell(ssh -T git@github.com -o StrictHostKeyChecking=accept-new 2>&1)",
+      "PowerShell(gh *)",
+      "PowerShell(winget install *)",
+      "PowerShell(refreshenv *)",
+      "PowerShell(Get-ChildItem *)"
+    ]
+  }
+}
